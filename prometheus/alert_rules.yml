@@ -1,0 +1,174 @@
+groups:
+  # ==================== DokiTV 应用告警 ====================
+  - name: dokitv_alerts
+    rules:
+      # 弹幕处理延迟告警
+      - alert: DanmakuHighLatency
+        expr: histogram_quantile(0.99, rate(dokitv_danmaku_process_time_seconds_bucket[5m])) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "弹幕处理延迟过高"
+          description: "DokiTV 弹幕 P99 处理延迟超过 500ms，当前值: {{ $value }}s"
+
+      # 在线用户数异常
+      - alert: OnlineUsersAbnormal
+        expr: dokitv_danmaku_online_users > 5000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "在线用户数异常高"
+          description: "DokiTV 当前在线用户数超过 5000，当前值: {{ $value }}"
+
+      # 错误率告警
+      - alert: DanmakuHighErrorRate
+        expr: rate(dokitv_danmaku_errors_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "弹幕错误率过高"
+          description: "DokiTV 弹幕错误率超过 10/秒，当前值: {{ $value }}"
+
+      # 弹幕发送QPS异常
+      - alert: DanmakuBurstTraffic
+        expr: rate(dokitv_danmaku_send_total[1m]) > 1000
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "弹幕流量突增"
+          description: "DokiTV 弹幕发送 QPS 超过 1000/秒，可能需要限流"
+
+      # JVM 堆内存使用率告警
+      - alert: JvmHeapHighUsage
+        expr: jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"} > 0.85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM 堆内存使用率过高"
+          description: "JVM 堆内存使用率超过 85%，当前值: {{ $value | humanizePercentage }}"
+
+      # JVM GC 频率告警
+      - alert: JvmHighGC
+        expr: rate(jvm_gc_collection_seconds_sum[5m]) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "JVM GC 频率过高"
+          description: "JVM GC 耗时占比超过 50%，可能存在内存问题"
+
+  # ==================== Redis 告警 ====================
+  - name: redis_alerts
+    rules:
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis 服务不可用"
+          description: "Redis 实例无法连接"
+
+      - alert: RedisHighMemory
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 内存使用率过高"
+          description: "Redis 内存使用率超过 90%，当前值: {{ $value | humanizePercentage }}"
+
+      - alert: RedisHighConnections
+        expr: redis_connected_clients > 100
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 连接数过高"
+          description: "Redis 连接数超过 100，当前值: {{ $value }}"
+
+  # ==================== MySQL 告警 ====================
+  - name: mysql_alerts
+    rules:
+      - alert: MySQLDown
+        expr: mysql_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "MySQL 服务不可用"
+          description: "MySQL 实例无法连接"
+
+      - alert: MySQLHighConnections
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 连接数过高"
+          description: "MySQL 连接数超过 80%，当前值: {{ $value | humanizePercentage }}"
+
+      - alert: MySQLSlowQueries
+        expr: rate(mysql_global_status_slow_queries[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL 慢查询过多"
+          description: "MySQL 慢查询率超过 10/秒，当前值: {{ $value }}"
+
+  # ==================== 系统告警 ====================
+  - name: system_alerts
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU 使用率过高"
+          description: "CPU 使用率超过 80%，当前值: {{ $value }}%"
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "内存使用率过高"
+          description: "内存使用率超过 85%，当前值: {{ $value }}%"
+
+      - alert: HighDiskUsage
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"})) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "磁盘使用率过高"
+          description: "磁盘 {{ $labels.mountpoint }} 使用率超过 85%，当前值: {{ $value }}%"
+
+  # ==================== RocketMQ 告警 ====================
+  - name: rocketmq_alerts
+    rules:
+      - alert: RocketMQDown
+        expr: rocketmq_broker_info == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RocketMQ Broker 不可用"
+          description: "RocketMQ Broker 无法连接"
+
+      - alert: RocketMQHighBacklog
+        expr: rocketmq_message_accumulation > 10000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RocketMQ 消息堆积"
+          description: "RocketMQ 消息堆积超过 10000，当前值: {{ $value }}"

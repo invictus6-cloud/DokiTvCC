@@ -1,0 +1,107 @@
+services:
+  # MySQL 数据库
+  mysql:
+    image: mysql:8.0
+    container_name: tianmu-mysql
+    ports:
+      - "13306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: tianmu
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --log-bin=mysql-bin
+      --binlog-format=ROW
+      --server-id=1
+    networks:
+      - tianmu-net
+
+  # Redis 缓存
+  redis:
+    image: redis:7.0
+    container_name: tianmu-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass 123456
+    volumes:
+      - redis_data:/data
+    networks:
+      - tianmu-net
+
+  # Elasticsearch 搜索引擎 (8.x 兼容 Spring Data ES 5.x)
+  elasticsearch:
+    image: elasticsearch:8.11.0
+    container_name: tianmu-es
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=123456
+      - xpack.security.enabled=true
+      - xpack.security.enrollment.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - tianmu-net
+
+  # MinIO 对象存储
+  minio:
+    image: minio/minio
+    container_name: tianmu-minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - tianmu-net
+
+  # RocketMQ NameServer
+  namesrv:
+    image: apache/rocketmq:5.2.0
+    container_name: tianmu-namesrv
+    ports:
+      - "9876:9876"
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    command: sh mqnamesrv
+    networks:
+      - tianmu-net
+
+  # RocketMQ Broker
+  broker:
+    image: apache/rocketmq:5.2.0
+    container_name: tianmu-broker
+    ports:
+      - "10911:10911"
+      - "10909:10909"
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+    command: sh mqbroker -n namesrv:9876 --enable-proxy -c /home/rocketmq/rocketmq-5.2.0/conf/broker.conf
+    depends_on:
+      - namesrv
+    volumes:
+      - ./broker.conf:/home/rocketmq/rocketmq-5.2.0/conf/broker.conf
+    networks:
+      - tianmu-net
+
+volumes:
+  mysql_data:
+  redis_data:
+  es_data:
+  minio_data:
+
+networks:
+  tianmu-net:
+    driver: bridge

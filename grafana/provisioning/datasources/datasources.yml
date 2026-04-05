@@ -1,0 +1,17 @@
+apiVersion: 1
+
+datasources:
+  # Prometheus 数据源
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://tianmu-prometheus:9090
+    isDefault: true
+    editable: false
+
+  # Loki 数据源
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://tianmu-loki:3100
+    editable: false

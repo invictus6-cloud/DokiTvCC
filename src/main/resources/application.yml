@@ -1,0 +1,106 @@
+spring:
+  application:
+    name: tianmu
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:13306/tianmu?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+
+  elasticsearch:
+    uris: http://127.0.0.1:9200
+    username: elastic
+    password: 123456
+    connection-timeout: 5s
+    socket-timeout: 30s
+
+
+  data:
+    redis:
+      database: 0
+      host: 127.0.0.1
+      port: 6379
+      timeout: 50000
+      # password: "123456"  # 本地Redis无密码，注释掉
+      # Redis 服务器密码（当前未启用）
+      # 配置 redis 连接池
+      lettuce:
+        pool:
+          # 链接池中最小的空闲链接 默认为 0
+          min-idle: 4
+          # 链接池中最大的空闲连接 默认为 8
+          max-idle: 8
+          #连接池中最大数据库链接数 默认为 8
+          max-active: 8
+          #连接池最大阻塞等待时间
+          max-wait: 5000ms
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: isDelete # 全局逻辑删除的实体字段名
+      logic-delete-value: 1 # 逻辑已删除值（默认为 1）
+      logic-not-delete-value: 0 # 逻辑未删除值（默认为 0）
+
+minio:
+  url: http://127.0.0.1:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket-name: tianmu-upload
+
+
+netty:
+  port: 9101
+
+
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: tianmuorange-producer-group
+  consumer:
+    group: tianmuorange-consumer-group
+server:
+  port: 8101                          # Spring Boot 服务监听端口
+  servlet:
+    context-path: /api
+
+management:
+  health:
+    elasticsearch:
+      enabled: false  # 禁用 ES 健康检查（ES 8.x 客户端版本差异问题）
+  endpoints:
+    web:
+      exposure:
+        include: prometheus,health,metrics,info
+      base-path: /actuator
+  endpoint:
+    prometheus:
+      enabled: true
+    health:
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: true
+
+canal:
+  enabled: false
+  server:
+    host: 127.0.0.1
+    port: 11111
+  destination: example
+  username: canal
+  password: canal
+  filter: "tianmu\\..*"
+  client:
+    heartbeat:
+      interval: 2000    # 心跳间隔(毫秒)
+      timeout: 3000    # 心跳超时(毫秒)
+    socket:
+      timeout: 6000    # socket超时(毫秒)

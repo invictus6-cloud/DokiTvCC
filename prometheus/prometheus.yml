@@ -1,0 +1,72 @@
+global:
+  scrape_interval: 15s     # 默认采集间隔
+  evaluation_interval: 15s  # 告警规则评估间隔
+
+# 告警规则文件
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+# 告警管理器配置（可选）
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: ['alertmanager:9093']
+
+scrape_configs:
+  # ==================== 应用层监控 ====================
+  
+  # DokiTV 应用指标（高频采集）
+  - job_name: 'dokitv-app'
+    metrics_path: '/api/actuator/prometheus'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['host.docker.internal:8101']
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        replacement: 'dokitv-tianmu'
+
+  # ==================== 基础设施监控 ====================
+  
+  # Prometheus 自身
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Redis Exporter
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['tianmu-redis-exporter:9121']
+
+  # MySQL Exporter
+  - job_name: 'mysql'
+    static_configs:
+      - targets: ['tianmu-mysql-exporter:9104']
+
+  # Node Exporter - 系统指标 (可选，需手动启动)
+  # - job_name: 'node'
+  #   static_configs:
+  #     - targets: ['tianmu-node-exporter:9100']
+
+  # cAdvisor - 容器指标 (可选，需手动启动)
+  # - job_name: 'cadvisor'
+  #   static_configs:
+  #     - targets: ['tianmu-cadvisor:8080']
+
+  # RocketMQ Exporter (可选，需手动启动)
+  # - job_name: 'rocketmq'
+  #   static_configs:
+  #     - targets: ['tianmu-rocketmq-exporter:9102']
+
+  # ==================== 可选组件 ====================
+  
+  # Loki 指标
+  - job_name: 'loki'
+    static_configs:
+      - targets: ['tianmu-loki:3100']
+
+  # Grafana 指标
+  - job_name: 'grafana'
+    static_configs:
+      - targets: ['tianmu-grafana:3000']
+    metrics_path: '/metrics'

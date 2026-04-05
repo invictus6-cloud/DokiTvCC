@@ -1,0 +1,143 @@
+version: '3.8'
+
+services:
+  # ==================== 核心监控组件 ====================
+  
+  # Prometheus - 指标采集
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: tianmu-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=15d'
+      - '--web.enable-lifecycle'
+    networks:
+      - tianmu-net
+    restart: unless-stopped
+
+  # Loki - 日志聚合
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: tianmu-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/local-config.yaml
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - tianmu-net
+    restart: unless-stopped
+
+  # Grafana - 可视化
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: tianmu-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    networks:
+      - tianmu-net
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
+  # ==================== Exporter 组件 ====================
+  
+  # Redis Exporter - Redis 监控 (使用国内镜像)
+  redis-exporter:
+    image: docker.1ms.run/oliver006/redis_exporter:latest
+    container_name: tianmu-redis-exporter
+    ports:
+      - "9121:9121"
+    environment:
+      - REDIS_ADDR=redis://:123456@tianmu-redis:6379
+    networks:
+      - tianmu-net
+    restart: unless-stopped
+
+  # MySQL Exporter - MySQL 监控 (使用国内镜像)
+  # 使用命令行参数方式，避免配置文件挂载问题
+  mysql-exporter:
+    image: docker.1ms.run/prom/mysqld-exporter:v0.15.1
+    container_name: tianmu-mysql-exporter
+    ports:
+      - "9104:9104"
+    command:
+      - '--mysqld.username=root:123456'
+      - '--mysqld.address=tianmu-mysql:3306'
+    networks:
+      - tianmu-net
+    restart: unless-stopped
+
+  # Node Exporter - 系统指标监控 (Windows 下可能无法正常工作)
+  # 注释掉以避免网络问题，如需使用请手动拉取镜像
+  # node-exporter:
+  #   image: prom/node-exporter:latest
+  #   container_name: tianmu-node-exporter
+  #   ports:
+  #     - "9100:9100"
+  #   volumes:
+  #     - /proc:/host/proc:ro
+  #     - /sys:/host/sys:ro
+  #     - /:/rootfs:ro
+  #   command:
+  #     - '--path.procfs=/host/proc'
+  #     - '--path.sysfs=/host/sys'
+  #     - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+  #   networks:
+  #     - tianmu-net
+  #   restart: unless-stopped
+
+  # cAdvisor - 容器监控 (可选，Windows 下可能无法正常工作)
+  # 注释掉以避免网络问题，如需使用请手动拉取镜像
+  # cadvisor:
+  #   image: gcr.io/cadvisor/cadvisor:latest
+  #   container_name: tianmu-cadvisor
+  #   ports:
+  #     - "8080:8080"
+  #   volumes:
+  #     - /:/rootfs:ro
+  #     - /var/run:/var/run:ro
+  #     - /sys:/sys:ro
+  #     - /var/lib/docker/:/var/lib/docker:ro
+  #   networks:
+  #     - tianmu-net
+  #   restart: unless-stopped
+
+  # RocketMQ Exporter - RocketMQ 监控 (可选)
+  # 如需使用请手动拉取镜像: docker pull apacherocketmq/rocketmq-exporter:latest
+  # rocketmq-exporter:
+  #   image: apacherocketmq/rocketmq-exporter:latest
+  #   container_name: tianmu-rocketmq-exporter
+  #   ports:
+  #     - "9102:9102"
+  #   environment:
+  #     - ROCKETMQ_CONFIG_NAMESRVADDR=tianmu-namesrv:9876
+  #   networks:
+  #     - tianmu-net
+  #   restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  loki_data:
+  grafana_data:
+
+networks:
+  tianmu-net:
+    external: true
